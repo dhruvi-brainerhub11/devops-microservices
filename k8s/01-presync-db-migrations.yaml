@@ -1,0 +1,32 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ecommerce-db-migrations
+  namespace: ecommerce
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 2
+  template:
+    spec:
+      containers:
+      - name: migrate-auth
+        image: 123456789012.dkr.ecr.us-east-1.amazonaws.com/auth-service:latest
+        command: ["npm", "run", "migrate"]
+        envFrom:
+        - secretRef:
+            name: rds-db-secret
+      - name: migrate-product
+        image: 123456789012.dkr.ecr.us-east-1.amazonaws.com/product-service:latest
+        command: ["npm", "run", "migrate"]
+        envFrom:
+        - secretRef:
+            name: rds-db-secret
+      - name: migrate-order
+        image: 123456789012.dkr.ecr.us-east-1.amazonaws.com/order-service:latest
+        command: ["npm", "run", "migrate"]
+        envFrom:
+        - secretRef:
+            name: rds-db-secret
+      restartPolicy: Never
