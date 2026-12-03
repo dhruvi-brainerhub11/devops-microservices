@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>CloudStore | DevOps Microservices E-Commerce</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
+
+  <!-- TOP NAVIGATION BAR -->
+  <nav class="bg-slate-900 border-b border-slate-800 px-6 py-4 sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto flex justify-between items-center">
+      <div class="flex items-center space-x-3">
+        <span class="text-2xl">⚡</span>
+        <div>
+          <span class="font-bold text-xl tracking-tight text-white">CloudStore</span>
+          <span id="version-pill" class="ml-2 px-2.5 py-0.5 text-xs font-mono font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded-full">v1.2.0</span>
+        </div>
+      </div>
+
+      <!-- Navigation Links (Shown only after Login) -->
+      <div id="nav-Menu" class="hidden items-center space-x-6">
+        <button onclick="switchTab('store')" id="tab-store" class="text-sm font-semibold text-blue-400 hover:text-blue-300">🛍️ Products & Cart</button>
+        <button onclick="switchTab('orders')" id="tab-orders" class="text-sm font-semibold text-slate-300 hover:text-white">📦 My Orders (<span id="order-count">0</span>)</button>
+        <div class="h-4 w-px bg-slate-700"></div>
+        <span id="user-display" class="text-sm text-slate-400"></span>
+        <button onclick="logout()" class="text-xs bg-rose-500/20 text-rose-300 border border-rose-500/30 px-3 py-1.5 rounded-lg hover:bg-rose-500/30">Sign Out</button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- VIEW 1: LOGIN & SIGN UP SCREEN -->
+  <div id="auth-view" class="max-w-md mx-auto mt-16 bg-slate-900 p-8 rounded-2xl border border-slate-800 shadow-2xl">
+    <div class="text-center mb-6">
+      <h2 id="auth-title" class="text-2xl font-bold text-white">Sign In to CloudStore</h2>
+      <p class="text-slate-400 text-sm mt-1">Microservice Auth backed by PostgreSQL / AWS RDS</p>
+    </div>
+
+    <div id="auth-error" class="hidden mb-4 p-3 bg-rose-500/20 border border-rose-500/40 text-rose-300 text-sm rounded-lg"></div>
+
+    <form id="auth-form" onsubmit="handleAuth(event)" class="space-y-4">
+      <div id="name-field" class="hidden">
+        <label class="block text-xs uppercase text-slate-400 mb-1">Full Name</label>
+        <input type="text" id="full_name" placeholder="Alex DevOps" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-blue-500">
+      </div>
+      <div>
+        <label class="block text-xs uppercase text-slate-400 mb-1">Email Address</label>
+        <input type="email" id="email" value="demo@devops.com" required class="w-full bg-slate-800 border border-slate-700 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-blue-500">
+      </div>
+      <div>
+        <label class="block text-xs uppercase text-slate-400 mb-1">Password</label>
+        <input type="password" id="password" value="password123" required class="w-full bg-slate-800 border border-slate-700 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-blue-500">
+      </div>
+      <button type="submit" id="auth-submit-btn" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-semibold py-3 rounded-lg transition shadow-lg shadow-blue-600/30">
+        Sign In
+      </button>
+    </form>
+
+    <div class="mt-6 text-center text-sm text-slate-400">
+      <span id="auth-toggle-text">Don't have an account?</span>
+      <button onclick="toggleAuthMode()" id="auth-toggle-btn" class="text-blue-400 font-semibold hover:underline ml-1">Create Account</button>
+    </div>
+  </div>
+
+  <!-- VIEW 2: STOREFRONT + CART & CHECKOUT SUMMARY -->
+  <div id="store-view" class="hidden max-w-7xl mx-auto p-6 grid grid-cols-1 lg:grid-cols-3 gap-8">
+    
+    <!-- Left 2 Columns: Product Grid -->
+    <div class="lg:col-span-2">
+      <h2 class="text-xl font-bold mb-4 flex items-center gap-2">🔥 Available Products <span class="text-xs font-normal text-slate-400">(Served from product-service)</span></h2>
+      <div id="product-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </div>
+
+    <!-- Right Column: Shopping Cart, Summary & Payment Method -->
+    <div class="bg-slate-900 p-6 rounded-2xl border border-slate-800 h-fit sticky top-24">
+      <h2 class="text-xl font-bold mb-4 flex justify-between items-center">
+        <span>🛒 Cart & Summary</span>
+        <span id="cart-badge" class="text-xs bg-blue-600 px-2.5 py-1 rounded-full">0 items</span>
+      </h2>
+
+      <!-- Cart Items -->
+      <div id="cart-items" class="space-y-3 mb-6 max-h-60 overflow-y-auto">
+        <p class="text-slate-500 text-sm">Your cart is empty. Add products from the left!</p>
+      </div>
+
+      <!-- Cost Breakdown Summary -->
+      <div class="border-t border-slate-800 pt-4 space-y-2 text-sm">
+        <div class="flex justify-between text-slate-400">
+          <span>Subtotal</span>
+          <span id="summary-subtotal">$0.00</span>
+        </div>
+        <div class="flex justify-between text-slate-400">
+          <span>Estimated Tax (8%)</span>
+          <span id="summary-tax">$0.00</span>
+        </div>
+        <div class="flex justify-between text-lg font-bold text-white pt-2 border-t border-slate-800">
+          <span>Total Amount</span>
+          <span id="summary-total" class="text-emerald-400">$0.00</span>
+        </div>
+      </div>
+
+      <!-- Shipping & Payment Form -->
+      <form onsubmit="placeOrder(event)" class="mt-6 space-y-4 border-t border-slate-800 pt-4">
+        <div>
+          <label class="block text-xs uppercase text-slate-400 mb-1">Shipping Address</label>
+          <input type="text" id="shipping-address" required placeholder="742 Evergreen Terrace, New York, NY" value="100 Cloud Native Way, San Francisco, CA" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
+        </div>
+
+        <div>
+          <label class="block text-xs uppercase text-slate-400 mb-1">Payment Method</label>
+          <select id="payment-method" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
+            <option value="Credit Card (Visa •••• 4242)">💳 Credit Card (Visa •••• 4242)</option>
+            <option value="UPI / Instant PayPal">⚡ UPI / Instant PayPal</option>
+            <option value="Cash on Delivery">💵 Cash on Delivery (COD)</option>
+          </select>
+        </div>
+
+        <button type="submit" id="checkout-btn" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-xl transition shadow-lg shadow-emerald-600/20">
+          Complete Payment & Order
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- VIEW 3: ORDER HISTORY PAGE -->
+  <div id="orders-view" class="hidden max-w-5xl mx-auto p-6">
+    <div class="flex justify-between items-center mb-6">
+      <div>
+        <h2 class="text-2xl font-bold">📦 Order History & Payment Records</h2>
+        <p class="text-slate-400 text-sm">Stored in PostgreSQL (`orders` & `order_items` tables) with Deployed Pod Version</p>
+      </div>
+      <button onclick="switchTab('store')" class="bg-slate-800 hover:bg-slate-700 px-4 py-2 rounded-lg text-sm">← Back to Store</button>
+    </div>
+    <div id="orders-list" class="space-y-4"></div>
+  </div>
+
+  <script>
+    let currentUser = null;
+    let isRegisterMode = false;
+    let products = [];
+    let cart = [];
+
+    function toggleAuthMode() {
+      isRegisterMode = !isRegisterMode;
+      document.getElementById('name-field').classList.toggle('hidden', !isRegisterMode);
+      document.getElementById('auth-title').innerText = isRegisterMode ? 'Create CloudStore Account' : 'Sign In to CloudStore';
+      document.getElementById('auth-submit-btn').innerText = isRegisterMode ? 'Create Account' : 'Sign In';
+      document.getElementById('auth-toggle-text').innerText = isRegisterMode ? 'Already have an account?' : "Don't have an account?";
+      document.getElementById('auth-toggle-btn').innerText = isRegisterMode ? 'Sign In' : 'Create Account';
+    }
+
+    async function handleAuth(e) {
+      e.preventDefault();
+      const errBox = document.getElementById('auth-error');
+      errBox.classList.add('hidden');
+
+      const payload = {
+        full_name: document.getElementById('full_name').value,
+        email: document.getElementById('email').value,
+        password: document.getElementById('password').value
+      };
+
+      const endpoint = isRegisterMode ? '/api/auth/register' : '/api/auth/login';
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        errBox.innerText = data.error || 'Authentication failed';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      currentUser = data.user;
+      document.getElementById('version-pill').innerText = data.version;
+      document.getElementById('user-display').innerText = `👤 ${currentUser.full_name} (${currentUser.email})`;
+      document.getElementById('auth-view').classList.add('hidden');
+      document.getElementById('nav-Menu').classList.remove('hidden');
+      document.getElementById('nav-Menu').classList.add('flex');
+      switchTab('store');
+      loadStoreData();
+    }
+
+    function logout() {
+      currentUser = null;
+      cart = [];
+      document.getElementById('auth-view').classList.remove('hidden');
+      document.getElementById('store-view').classList.add('hidden');
+      document.getElementById('orders-view').classList.add('hidden');
+      document.getElementById('nav-Menu').classList.add('hidden');
+    }
+
+    function switchTab(tab) {
+      document.getElementById('store-view').classList.toggle('hidden', tab !== 'store');
+      document.getElementById('orders-view').classList.toggle('hidden', tab !== 'orders');
+      if (tab === 'orders') loadOrders();
+    }
+
+    async function loadStoreData() {
+      const res = await fetch('/api/products');
+      const data = await res.json();
+      products = data.products;
+      document.getElementById('version-pill').innerText = data.version;
+
+      document.getElementById('product-grid').innerHTML = products.map(p => `
+        <div class="bg-slate-900 p-5 rounded-2xl border border-slate-800 flex flex-col justify-between hover:border-slate-700 transition">
+          <div>
+            <div class="flex justify-between items-start">
+              <span class="text-3xl bg-slate-800 p-3 rounded-xl">${p.icon}</span>
+              <span class="text-xs px-2.5 py-1 rounded-full bg-slate-800 text-slate-300">${p.category}</span>
+            </div>
+            <h3 class="font-bold text-lg mt-4">${p.name}</h3>
+            <p class="text-slate-400 text-xs mt-1">${p.description}</p>
+          </div>
+          <div class="mt-5 pt-4 border-t border-slate-800/80 flex justify-between items-center">
+            <div>
+              <span class="text-xl font-bold text-emerald-400">$${p.price}</span>
+              <span class="block text-xs text-slate-400">${p.stock} in stock</span>
+            </div>
+            <button onclick="addToCart(${p.id})" class="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-xl text-sm font-semibold transition">
+              + Add to Cart
+            </button>
+          </div>
+        </div>
+      `).join('');
+
+      loadOrders();
+    }
+
+    function addToCart(productId) {
+      const product = products.find(p => p.id === productId);
+      const existing = cart.find(item => item.product_id === productId);
+      if (existing) {
+        existing.quantity += 1;
+      } else {
+        cart.push({ product_id: product.id, name: product.name, price: parseFloat(product.price), quantity: 1 });
+      }
+      renderCart();
+    }
+
+    function updateQty(productId, delta) {
+      const item = cart.find(i => i.product_id === productId);
+      if (!item) return;
+      item.quantity += delta;
+      if (item.quantity <= 0) {
+        cart = cart.filter(i => i.product_id !== productId);
+      }
+      renderCart();
+    }
+
+    function renderCart() {
+      const container = document.getElementById('cart-items');
+      const totalCount = cart.reduce((sum, i) => sum + i.quantity, 0);
+      document.getElementById('cart-badge').innerText = `${totalCount} items`;
+
+      if (cart.length === 0) {
+        container.innerHTML = '<p class="text-slate-500 text-sm">Your cart is empty. Add products from the left!</p>';
+        document.getElementById('summary-subtotal').innerText = '$0.00';
+        document.getElementById('summary-tax').innerText = '$0.00';
+        document.getElementById('summary-total').innerText = '$0.00';
+        return;
+      }
+
+      container.innerHTML = cart.map(item => `
+        <div class="flex justify-between items-center bg-slate-800/60 p-3 rounded-xl">
+          <div>
+            <div class="font-semibold text-sm">${item.name}</div>
+            <div class="text-xs text-emerald-400">$${(item.price * item.quantity).toFixed(2)} ($${item.price} each)</div>
+          </div>
+          <div class="flex items-center space-x-2">
+            <button onclick="updateQty(${item.product_id}, -1)" class="w-7 h-7 bg-slate-700 rounded-lg text-sm font-bold">-</button>
+            <span class="text-sm font-mono w-5 text-center">${item.quantity}</span>
+            <button onclick="updateQty(${item.product_id}, 1)" class="w-7 h-7 bg-slate-700 rounded-lg text-sm font-bold">+</button>
+          </div>
+        </div>
+      `).join('');
+
+      const subtotal = cart.reduce((sum, i) => sum + (i.price * i.quantity), 0);
+      const tax = subtotal * 0.08;
+      const total = subtotal + tax;
+
+      document.getElementById('summary-subtotal').innerText = `$${subtotal.toFixed(2)}`;
+      document.getElementById('summary-tax').innerText = `$${tax.toFixed(2)}`;
+      document.getElementById('summary-total').innerText = `$${total.toFixed(2)}`;
+    }
+
+    async function placeOrder(e) {
+      e.preventDefault();
+      if (cart.length === 0) return alert('Please add at least one product to your cart!');
+
+      const payload = {
+        user: currentUser,
+        items: cart,
+        shipping_address: document.getElementById('shipping-address').value,
+        payment_method: document.getElementById('payment-method').value
+      };
+
+      const res = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      if (res.ok) {
+        cart = [];
+        renderCart();
+        await loadStoreData();
+        switchTab('orders');
+      } else {
+        const err = await res.json();
+        alert('Order failed: ' + err.error);
+      }
+    }
+
+    async function loadOrders() {
+      if (!currentUser) return;
+      const res = await fetch(`/api/orders?user_id=${currentUser.id}`);
+      const data = await res.json();
+      document.getElementById('order-count').innerText = data.orders.length;
+
+      const list = document.getElementById('orders-list');
+      if (data.orders.length === 0) {
+        list.innerHTML = '<div class="bg-slate-900 p-8 rounded-2xl border border-slate-800 text-center text-slate-400">No orders placed yet.</div>';
+        return;
+      }
+
+      list.innerHTML = data.orders.map(o => `
+        <div class="bg-slate-900 p-6 rounded-2xl border border-slate-800 space-y-4">
+          <div class="flex flex-wrap justify-between items-center border-b border-slate-800 pb-3">
+            <div>
+              <span class="font-bold text-lg text-white">Order #${o.id}</span>
+              <span class="text-xs text-slate-400 ml-2">${new Date(o.created_at).toLocaleString()}</span>
+            </div>
+            <div class="flex items-center space-x-2">
+              <span class="px-3 py-1 bg-purple-500/20 text-purple-300 border border-purple-500/30 rounded-full text-xs font-semibold">${o.payment_method} • ${o.payment_status}</span>
+              <span class="px-3 py-1 bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 rounded-full text-xs font-mono">Pod ${o.deployed_version}</span>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            ${o.items.map(i => `
+              <div class="flex justify-between text-sm bg-slate-800/40 px-4 py-2 rounded-lg">
+                <span>${i.product_name} <span class="text-slate-400">x${i.quantity}</span></span>
+                <span class="font-mono">$${(parseFloat(i.unit_price) * i.quantity).toFixed(2)}</span>
+              </div>
+            `).join('')}
+          </div>
+
+          <div class="flex flex-wrap justify-between items-center pt-2 text-sm text-slate-400">
+            <div>📍 <span class="text-slate-300">${o.shipping_address}</span></div>
+            <div class="text-base font-bold text-white">
+              Subtotal: $${o.subtotal} + Tax: $${o.tax} = <span class="text-emerald-400 text-lg">$${o.total_amount}</span>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+  </script>
+</body>
+</html>
