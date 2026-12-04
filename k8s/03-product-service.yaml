@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
       - name: product-service
-        image: 790870651586.dkr.ecr.ap-south-1.amazonaws.com/product-service:latest
+        image: 790870651586.dkr.ecr.ap-south-1.amazonaws.com/product-service:v1.2.0
         ports:
         - containerPort: 4001
         env:

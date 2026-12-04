@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
       - name: auth-service
-        image: 790870651586.dkr.ecr.ap-south-1.amazonaws.com/auth-service:latest
+        image: 790870651586.dkr.ecr.ap-south-1.amazonaws.com/auth-service:v1.2.0
         ports:
         - containerPort: 4000
         env:
