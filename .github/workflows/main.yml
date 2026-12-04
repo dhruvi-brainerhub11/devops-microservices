@@ -10,7 +10,7 @@ permissions:
   contents: write
 
 env:
-  AWS_REGION: us-east-1 # <-- Make sure this matches your ECR region!
+  AWS_REGION: ap-south-1
 
 jobs:
   ci-build-and-push:
